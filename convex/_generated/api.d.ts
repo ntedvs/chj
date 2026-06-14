@@ -9,6 +9,7 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as faq from "../faq.js";
 import type * as http from "../http.js";
 import type * as staticHosting from "../staticHosting.js";
 import type * as stays from "../stays.js";
@@ -21,6 +22,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  faq: typeof faq;
   http: typeof http;
   staticHosting: typeof staticHosting;
   stays: typeof stays;

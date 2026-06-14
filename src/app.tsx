@@ -22,6 +22,11 @@ type Holiday = {
   name: string
 }
 
+type FaqDraftItem = {
+  answer: string
+  question: string
+}
+
 export default function App() {
   const [path, setPath] = useState(window.location.pathname)
   const { isAuthenticated, isLoading } = useConvexAuth()
@@ -137,25 +142,31 @@ function HomePage() {
   const [isDraggingRange, setIsDraggingRange] = useState(false)
   const isDraggingRangeRef = useRef(false)
   const [guestName, setGuestName] = useState("")
+  const [notes, setNotes] = useState("")
   const [isSaving, setIsSaving] = useState(false)
+  const [isEditingFaq, setIsEditingFaq] = useState(false)
+  const [faqDraftItems, setFaqDraftItems] = useState<FaqDraftItem[]>([])
+  const [isSavingFaq, setIsSavingFaq] = useState(false)
   const visibleDates = useMemo(() => getVisibleDates(monthDate), [monthDate])
   const holidaysByDate = useMemo(() => getHolidaysByDate(visibleDates), [visibleDates])
   const stays = useQuery(api.stays.list, {
     endDate: formatDate(visibleDates[visibleDates.length - 1]),
     startDate: formatDate(visibleDates[0]),
   })
+  const faqItems = useQuery(api.faq.list)
   const saveRange = useMutation(api.stays.saveRange)
   const removeStay = useMutation(api.stays.removeStay)
+  const saveFaqItems = useMutation(api.faq.saveAll)
   const todayKey = formatDate(new Date())
   const staysByDate = useMemo(() => {
-    const grouped = new Map<string, string[]>()
+    const grouped = new Map<string, Array<{ guestName: string; notes: string }>>()
 
     for (const stay of stays ?? []) {
-      const guests = grouped.get(stay.date) ?? []
-      if (!guests.includes(stay.guestName)) {
-        guests.push(stay.guestName)
+      const dayStays = grouped.get(stay.date) ?? []
+      if (!dayStays.some((dayStay) => dayStay.guestName === stay.guestName)) {
+        dayStays.push({ guestName: stay.guestName, notes: stay.notes ?? "" })
       }
-      grouped.set(stay.date, guests)
+      grouped.set(stay.date, dayStays)
     }
 
     return grouped
@@ -173,6 +184,12 @@ function HomePage() {
 
     return palettes
   }, [monthDate, stays])
+
+  useEffect(() => {
+    if (faqItems !== undefined && !isEditingFaq) {
+      setFaqDraftItems(faqItems.map((item) => ({ answer: item.answer, question: item.question })))
+    }
+  }, [faqItems, isEditingFaq])
 
   useEffect(() => {
     if (!isDraggingRange) {
@@ -205,15 +222,18 @@ function HomePage() {
     setHoverDate(null)
     stopRangeDrag()
     setGuestName("")
+    setNotes("")
   }
 
   function startRange(date: string) {
+    const firstStay = staysByDate.get(date)?.[0]
     setRangeStart(date)
     setRangeEnd(date)
     setHoverDate(date)
     setIsDraggingRange(true)
     isDraggingRangeRef.current = true
-    setGuestName(staysByDate.get(date)?.[0] ?? "")
+    setGuestName(firstStay?.guestName ?? "")
+    setNotes(firstStay?.notes ?? "")
   }
 
   function extendRange(date: string) {
@@ -243,10 +263,20 @@ function HomePage() {
 
     setIsSaving(true)
     try {
-      await saveRange({ ...selectedRange, guestName })
+      await saveRange({ ...selectedRange, guestName, notes })
       resetSelection()
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function handleSaveFaq() {
+    setIsSavingFaq(true)
+    try {
+      await saveFaqItems({ items: faqDraftItems })
+      setIsEditingFaq(false)
+    } finally {
+      setIsSavingFaq(false)
     }
   }
 
@@ -269,26 +299,34 @@ function HomePage() {
   const canRemoveStay =
     rangeStart !== null &&
     selectedGuestName !== "" &&
-    (staysByDate.get(rangeStart)?.includes(selectedGuestName) ?? false)
+    (staysByDate.get(rangeStart)?.some((stay) => stay.guestName === selectedGuestName) ?? false)
 
   const hint = "Click one day, or drag across multiple days."
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-5 bg-white px-4 py-6 text-stone-700">
-      <header className="flex items-center justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-stone-800">CHJ</h1>
           <p className="text-xs text-stone-500">1463 White Rock Rd, Scottsville, VA 24590</p>
         </div>
-        <button
-          className="rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-white hover:text-stone-700"
-          onClick={() => {
-            void signOut().then(() => navigate("/login"))
-          }}
-          type="button"
-        >
-          Sign out
-        </button>
+        <nav aria-label="Page" className="flex items-center gap-2">
+          <a
+            className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600 transition hover:bg-stone-50 hover:text-stone-800"
+            href="#faq"
+          >
+            FAQ
+          </a>
+          <button
+            className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-500 transition hover:bg-white hover:text-stone-700"
+            onClick={() => {
+              void signOut().then(() => navigate("/login"))
+            }}
+            type="button"
+          >
+            Sign out
+          </button>
+        </nav>
       </header>
 
       <section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm sm:p-4">
@@ -356,7 +394,9 @@ function HomePage() {
         >
           {visibleDates.map((date) => {
             const dateKey = formatDate(date)
-            const guests = staysByDate.get(dateKey) ?? []
+            const dayStays = staysByDate.get(dateKey) ?? []
+            const guests = dayStays.map((stay) => stay.guestName)
+            const hasNotes = dayStays.some((stay) => stay.notes !== "")
             const holidays = holidaysByDate.get(dateKey) ?? []
             const isCurrentMonth = date.getMonth() === monthDate.getMonth()
             const isToday = dateKey === todayKey
@@ -408,6 +448,11 @@ function HomePage() {
                         {guest}
                       </span>
                     ))}
+                    {hasNotes && (
+                      <span className="block max-w-full truncate rounded bg-white/45 px-1 text-[10px] font-medium text-stone-500">
+                        Notes
+                      </span>
+                    )}
                   </span>
                 )}
               </button>
@@ -462,39 +507,111 @@ function HomePage() {
             )}
           </div>
         </div>
+        <label className="text-xs font-medium text-stone-500" htmlFor="reservationNotes">
+          Notes
+        </label>
+        <textarea
+          className="min-h-24 w-full resize-y rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm outline-none transition focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec] disabled:bg-stone-100 disabled:text-stone-400"
+          disabled={selectedRange === null}
+          id="reservationNotes"
+          onChange={(event) => setNotes(event.target.value)}
+          placeholder="Add reservation details..."
+          value={notes}
+        />
         <p className="text-xs text-stone-400">
           {selectedRange === null ? hint : formatSelectedRange(selectedRange)}
         </p>
       </form>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-semibold text-stone-800">Frequently Asked Questions</h2>
-        <div className="mt-3 flex flex-col gap-1 text-sm text-stone-600">
-          <p>
-            <span className="font-medium text-stone-700">Caretaker:</span> Jamie Pace
-          </p>
-          <p>
-            <span className="font-medium text-stone-700">Phone:</span>{" "}
-            <a className="text-stone-700 underline-offset-2 hover:underline" href="tel:14349966699">
-              434-996-6699
-            </a>
-          </p>
-          <p>
-            <span className="font-medium text-stone-700">Email:</span>{" "}
-            <a
-              className="text-stone-700 underline-offset-2 hover:underline"
-              href="mailto:james.pace7@icloud.com"
+      <section className="scroll-mt-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm" id="faq">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-stone-800">Frequently Asked Questions</h2>
+          {isEditingFaq ? (
+            <div className="flex gap-2">
+              <button
+                className="rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-stone-50 hover:text-stone-700"
+                disabled={isSavingFaq}
+                onClick={() => {
+                  setFaqDraftItems(faqItems?.map((item) => ({ answer: item.answer, question: item.question })) ?? [])
+                  setIsEditingFaq(false)
+                }}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="rounded-lg bg-stone-800 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-stone-700 disabled:cursor-progress disabled:opacity-60"
+                disabled={isSavingFaq}
+                onClick={() => void handleSaveFaq()}
+                type="button"
+              >
+                {isSavingFaq ? "Saving..." : "Save FAQ"}
+              </button>
+            </div>
+          ) : (
+            <button
+              className="rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-stone-50 hover:text-stone-700"
+              onClick={() => setIsEditingFaq(true)}
+              type="button"
             >
-              james.pace7@icloud.com
-            </a>
-          </p>
-          <p>
-            <span className="font-medium text-stone-700">Key:</span> The key is in the barn.
-          </p>
-          <p>
-            <span className="font-medium text-stone-700">Pool gate:</span> Make sure the pool gate is latched closed.
-          </p>
+              Edit
+            </button>
+          )}
         </div>
+        {isEditingFaq ? (
+          <div className="mt-3 flex flex-col gap-3">
+            {faqDraftItems.map((item, index) => (
+              <div className="grid gap-2 rounded-lg border border-stone-200 p-3" key={index}>
+                <input
+                  className="w-full rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm font-medium outline-none transition focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec]"
+                  onChange={(event) =>
+                    setFaqDraftItems((items) =>
+                      items.map((draftItem, itemIndex) =>
+                        itemIndex === index ? { ...draftItem, question: event.target.value } : draftItem,
+                      ),
+                    )
+                  }
+                  placeholder="Question or label"
+                  value={item.question}
+                />
+                <textarea
+                  className="min-h-20 w-full resize-y rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm outline-none transition focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec]"
+                  onChange={(event) =>
+                    setFaqDraftItems((items) =>
+                      items.map((draftItem, itemIndex) =>
+                        itemIndex === index ? { ...draftItem, answer: event.target.value } : draftItem,
+                      ),
+                    )
+                  }
+                  placeholder="Answer"
+                  value={item.answer}
+                />
+                <button
+                  className="justify-self-start rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                  onClick={() => setFaqDraftItems((items) => items.filter((_, itemIndex) => itemIndex !== index))}
+                  type="button"
+                >
+                  Delete
+                </button>
+              </div>
+            ))}
+            <button
+              className="self-start rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-stone-50 hover:text-stone-700"
+              onClick={() => setFaqDraftItems((items) => [...items, { answer: "", question: "" }])}
+              type="button"
+            >
+              Add item
+            </button>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-col gap-1 text-sm text-stone-600">
+            {(faqItems ?? faqDraftItems).map((item, index) => (
+              <p key={index}>
+                <span className="font-medium text-stone-700">{item.question}:</span> {item.answer}
+              </p>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   )
@@ -588,17 +705,17 @@ function getHolidaysByDate(visibleDates: Date[]) {
 
 function getFederalHolidays(year: number): Holiday[] {
   return [
-    { date: formatDate(new Date(year, 0, 1)), name: "New Year's Day" },
-    { date: formatDate(nthWeekdayOfMonth(year, 0, 1, 3)), name: "MLK Day" },
-    { date: formatDate(nthWeekdayOfMonth(year, 1, 1, 3)), name: "Washington's Birthday" },
-    { date: formatDate(lastWeekdayOfMonth(year, 4, 1)), name: "Memorial Day" },
-    { date: formatDate(new Date(year, 5, 19)), name: "Juneteenth" },
-    { date: formatDate(new Date(year, 6, 4)), name: "Independence Day" },
-    { date: formatDate(nthWeekdayOfMonth(year, 8, 1, 1)), name: "Labor Day" },
-    { date: formatDate(nthWeekdayOfMonth(year, 9, 1, 2)), name: "Columbus Day" },
-    { date: formatDate(new Date(year, 10, 11)), name: "Veterans Day" },
-    { date: formatDate(nthWeekdayOfMonth(year, 10, 4, 4)), name: "Thanksgiving" },
-    { date: formatDate(new Date(year, 11, 25)), name: "Christmas Day" },
+    { date: formatDate(new Date(year, 0, 1)), name: "New Yr" },
+    { date: formatDate(nthWeekdayOfMonth(year, 0, 1, 3)), name: "MLK" },
+    { date: formatDate(nthWeekdayOfMonth(year, 1, 1, 3)), name: "Pres" },
+    { date: formatDate(lastWeekdayOfMonth(year, 4, 1)), name: "Mem" },
+    { date: formatDate(new Date(year, 5, 19)), name: "June19" },
+    { date: formatDate(new Date(year, 6, 4)), name: "July 4" },
+    { date: formatDate(nthWeekdayOfMonth(year, 8, 1, 1)), name: "Labor" },
+    { date: formatDate(nthWeekdayOfMonth(year, 9, 1, 2)), name: "Col" },
+    { date: formatDate(new Date(year, 10, 11)), name: "Vets" },
+    { date: formatDate(nthWeekdayOfMonth(year, 10, 4, 4)), name: "T-giving" },
+    { date: formatDate(new Date(year, 11, 25)), name: "Xmas" },
   ]
 }
 

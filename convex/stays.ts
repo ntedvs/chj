@@ -26,6 +26,7 @@ export const saveRange = mutation({
   args: {
     endDate: v.string(),
     guestName: v.string(),
+    notes: v.string(),
     startDate: v.string(),
   },
   handler: async (ctx, args) => {
@@ -40,6 +41,7 @@ export const saveRange = mutation({
       .collect()
 
     const guestName = args.guestName.trim()
+    const notes = args.notes.trim()
     if (guestName === "") {
       for (const stay of existing) {
         await ctx.db.delete(stay._id)
@@ -54,7 +56,7 @@ export const saveRange = mutation({
     }
 
     for (const date of datesBetween(args.startDate, args.endDate)) {
-      await ctx.db.insert("stays", { date, guestName })
+      await ctx.db.insert("stays", { date, guestName, notes })
     }
   },
 })
