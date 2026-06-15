@@ -113,7 +113,7 @@ function LoginPage() {
           <input
             autoComplete="current-password"
             autoFocus
-            className="rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm outline-none transition focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec]"
+            className="rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm transition outline-none focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec]"
             id="password"
             name="password"
             required
@@ -340,7 +340,9 @@ function HomePage() {
             ‹
           </button>
           <div className="flex items-center gap-2">
-            <strong className="text-sm font-semibold text-stone-800">{formatMonth(monthDate)}</strong>
+            <strong className="text-sm font-semibold text-stone-800">
+              {formatMonth(monthDate)}
+            </strong>
             <button
               className="rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-stone-50 hover:text-stone-700"
               onClick={() => setMonthDate(startOfMonth(new Date()))}
@@ -359,7 +361,7 @@ function HomePage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-7 text-center text-[10px] font-medium uppercase tracking-wide text-stone-400">
+        <div className="grid grid-cols-7 text-center text-[10px] font-medium tracking-wide text-stone-400 uppercase">
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
             <div className="py-1.5" key={day}>
               {day}
@@ -368,7 +370,7 @@ function HomePage() {
         </div>
 
         <div
-          className="grid touch-none select-none grid-cols-7 gap-px overflow-hidden rounded-lg bg-stone-100"
+          className="grid touch-none grid-cols-7 gap-px overflow-hidden rounded-lg bg-stone-100 select-none"
           onPointerLeave={() => {
             if (!isDraggingRange) {
               setHoverDate(null)
@@ -413,7 +415,9 @@ function HomePage() {
                   isSelected
                     ? "bg-[#d5e7f2]"
                     : (guestBackgroundClass ??
-                      (holidays.length > 0 ? "bg-[#fbf3df] hover:bg-[#f8ebcb]" : "bg-white hover:bg-stone-50")),
+                        (holidays.length > 0
+                          ? "bg-[#fbf3df] hover:bg-[#f8ebcb]"
+                          : "bg-white hover:bg-stone-50")),
                 )}
                 aria-current={isToday ? "date" : undefined}
                 data-date={dateKey}
@@ -434,7 +438,7 @@ function HomePage() {
                   {date.getDate()}
                 </span>
                 {holidays.length > 0 && (
-                  <span className="block max-w-full truncate rounded bg-white/60 px-1 text-[10px] font-semibold leading-4 text-[#8a6128]">
+                  <span className="block max-w-full truncate rounded bg-white/60 px-1 text-[10px] leading-4 font-semibold text-[#8a6128]">
                     {holidays[0]}
                   </span>
                 )}
@@ -470,7 +474,7 @@ function HomePage() {
         </label>
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
           <input
-            className="w-full rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm outline-none transition focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec] disabled:bg-stone-100 disabled:text-stone-400"
+            className="w-full rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm transition outline-none focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec] disabled:bg-stone-100 disabled:text-stone-400"
             disabled={selectedRange === null}
             id="guestName"
             onChange={(event) => setGuestName(event.target.value)}
@@ -511,7 +515,7 @@ function HomePage() {
           Notes
         </label>
         <textarea
-          className="min-h-24 w-full resize-y rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm outline-none transition focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec] disabled:bg-stone-100 disabled:text-stone-400"
+          className="min-h-24 w-full resize-y rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm transition outline-none focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec] disabled:bg-stone-100 disabled:text-stone-400"
           disabled={selectedRange === null}
           id="reservationNotes"
           onChange={(event) => setNotes(event.target.value)}
@@ -523,7 +527,10 @@ function HomePage() {
         </p>
       </form>
 
-      <section className="scroll-mt-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm" id="faq">
+      <section
+        className="scroll-mt-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"
+        id="faq"
+      >
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-stone-800">Frequently Asked Questions</h2>
           {isEditingFaq ? (
@@ -532,7 +539,10 @@ function HomePage() {
                 className="rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-stone-50 hover:text-stone-700"
                 disabled={isSavingFaq}
                 onClick={() => {
-                  setFaqDraftItems(faqItems?.map((item) => ({ answer: item.answer, question: item.question })) ?? [])
+                  setFaqDraftItems(
+                    faqItems?.map((item) => ({ answer: item.answer, question: item.question })) ??
+                      [],
+                  )
                   setIsEditingFaq(false)
                 }}
                 type="button"
@@ -563,11 +573,13 @@ function HomePage() {
             {faqDraftItems.map((item, index) => (
               <div className="grid gap-2 rounded-lg border border-stone-200 p-3" key={index}>
                 <input
-                  className="w-full rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm font-medium outline-none transition focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec]"
+                  className="w-full rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm font-medium transition outline-none focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec]"
                   onChange={(event) =>
                     setFaqDraftItems((items) =>
                       items.map((draftItem, itemIndex) =>
-                        itemIndex === index ? { ...draftItem, question: event.target.value } : draftItem,
+                        itemIndex === index
+                          ? { ...draftItem, question: event.target.value }
+                          : draftItem,
                       ),
                     )
                   }
@@ -575,11 +587,13 @@ function HomePage() {
                   value={item.question}
                 />
                 <textarea
-                  className="min-h-20 w-full resize-y rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm outline-none transition focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec]"
+                  className="min-h-20 w-full resize-y rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm transition outline-none focus:border-[#8aa0ad] focus:bg-white focus:ring-2 focus:ring-[#dbe5ec]"
                   onChange={(event) =>
                     setFaqDraftItems((items) =>
                       items.map((draftItem, itemIndex) =>
-                        itemIndex === index ? { ...draftItem, answer: event.target.value } : draftItem,
+                        itemIndex === index
+                          ? { ...draftItem, answer: event.target.value }
+                          : draftItem,
                       ),
                     )
                   }
@@ -588,7 +602,9 @@ function HomePage() {
                 />
                 <button
                   className="justify-self-start rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
-                  onClick={() => setFaqDraftItems((items) => items.filter((_, itemIndex) => itemIndex !== index))}
+                  onClick={() =>
+                    setFaqDraftItems((items) => items.filter((_, itemIndex) => itemIndex !== index))
+                  }
                   type="button"
                 >
                   Delete

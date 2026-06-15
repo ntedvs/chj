@@ -1,7 +1,7 @@
-import { StrictMode } from "react"
-import { createRoot } from "react-dom/client"
 import { ConvexAuthProvider } from "@convex-dev/auth/react"
 import { ConvexReactClient } from "convex/react"
+import { StrictMode } from "react"
+import { createRoot } from "react-dom/client"
 import "./index.css"
 import App from "./app.tsx"
 

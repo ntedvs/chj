@@ -1,5 +1,5 @@
-import { defineApp } from "convex/server"
 import selfHosting from "@convex-dev/static-hosting/convex.config"
+import { defineApp } from "convex/server"
 
 const app = defineApp()
 

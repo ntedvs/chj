@@ -1,7 +1,7 @@
-import { httpRouter } from "convex/server"
 import { registerStaticRoutes } from "@convex-dev/static-hosting"
-import { auth } from "./auth"
+import { httpRouter } from "convex/server"
 import { components } from "./_generated/api"
+import { auth } from "./auth"
 
 const http = httpRouter()
 
